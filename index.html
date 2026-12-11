@@ -1,0 +1,2195 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>ScoreKeep — Tabletop & Card Game Scorekeeper</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+          },
+        },
+      },
+    };
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+  <style>
+    * {
+      -webkit-tap-highlight-color: transparent;
+    }
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    }
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(148, 163, 184, 0.35);
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(148, 163, 184, 0.55);
+    }
+    @keyframes popIn {
+      0% { transform: scale(0.95); opacity: 0; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    .animate-pop {
+      animation: popIn 0.18s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+    @keyframes diceShake {
+      0%, 100% { transform: rotate(0deg) scale(1); }
+      25% { transform: rotate(-12deg) scale(1.08); }
+      50% { transform: rotate(10deg) scale(1.12); }
+      75% { transform: rotate(-6deg) scale(1.05); }
+    }
+    .dice-rolling {
+      animation: diceShake 0.35s ease-in-out;
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 min-h-screen flex flex-col selection:bg-indigo-500 selection:text-white transition-colors duration-200">
+
+  <!-- Toast Notification Banner -->
+  <div id="toast" class="fixed top-4 left-1/2 -translate-x-1/2 z-[100] pointer-events-none opacity-0 transition-all duration-200 transform -translate-y-2">
+    <div id="toastInner" class="px-4 py-2.5 rounded-2xl shadow-xl bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900 text-sm font-semibold flex items-center gap-2 border border-slate-700/40 dark:border-slate-300">
+      <span id="toastText">Saved</span>
+    </div>
+  </div>
+
+  <!-- Top App Header -->
+  <header class="sticky top-0 z-30 bg-white/90 dark:bg-slate-900/90 backdrop-blur-md border-b border-slate-200 dark:border-slate-800">
+    <div class="max-w-5xl mx-auto px-3 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-2">
+      <!-- Brand / Back Navigation -->
+      <div class="flex items-center gap-2.5 min-w-0">
+        <button type="button" id="homeNavBtn" class="flex items-center gap-2.5 text-left group focus:outline-none">
+          <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-500 to-violet-600 flex items-center justify-center text-white shadow-md shadow-indigo-500/20 shrink-0 group-hover:scale-105 transition-transform">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.3" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+            </svg>
+          </div>
+          <div class="truncate">
+            <span class="font-extrabold tracking-tight text-base sm:text-lg block leading-none">ScoreKeep</span>
+            <span id="headerSubtitle" class="text-[11px] font-medium text-slate-500 dark:text-slate-400 block truncate mt-0.5">Tabletop & Card Counter</span>
+          </div>
+        </button>
+      </div>
+
+      <!-- Quick Table Tools & Theme Toggle -->
+      <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+        <!-- Timer Pill -->
+        <button type="button" id="headerTimerBtn" title="Game Timer" class="h-9 px-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 flex items-center gap-1.5 text-xs sm:text-sm font-semibold transition">
+          <svg class="w-4 h-4 text-amber-500 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <circle cx="12" cy="13" r="8"/><path stroke-linecap="round" d="M12 9v4l2.5 2.5M9 2h6"/>
+          </svg>
+          <span id="headerTimerText" class="tabular-nums hidden sm:inline">00:00</span>
+        </button>
+
+        <!-- Dice Roller -->
+        <button type="button" id="headerDiceBtn" title="Dice Roller" class="w-9 h-9 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 flex items-center justify-center transition">
+          <svg class="w-4 h-4 text-indigo-500" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="8.5" cy="8.5" r="1" fill="currentColor"/><circle cx="15.5" cy="8.5" r="1" fill="currentColor"/><circle cx="12" cy="12" r="1" fill="currentColor"/><circle cx="8.5" cy="15.5" r="1" fill="currentColor"/><circle cx="15.5" cy="15.5" r="1" fill="currentColor"/>
+          </svg>
+        </button>
+
+        <!-- First Player Picker -->
+        <button type="button" id="headerPickerBtn" title="First Player Picker" class="w-9 h-9 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 flex items-center justify-center transition">
+          <svg class="w-4 h-4 text-emerald-500" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/>
+          </svg>
+        </button>
+
+        <!-- History / Backup -->
+        <button type="button" id="historyNavBtn" title="Match History & Backup" class="w-9 h-9 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 flex items-center justify-center transition relative">
+          <svg class="w-4 h-4 text-sky-500" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/>
+          </svg>
+        </button>
+
+        <!-- Dark/Light Theme Toggle -->
+        <button type="button" id="themeToggleBtn" title="Toggle Light/Dark Theme" class="w-9 h-9 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 flex items-center justify-center transition">
+          <svg id="sunIcon" class="w-4 h-4 text-amber-400 hidden dark:block" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <circle cx="12" cy="12" r="4"/><path stroke-linecap="round" d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32l1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32l1.41-1.41"/>
+          </svg>
+          <svg id="moonIcon" class="w-4 h-4 text-slate-700 block dark:hidden" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content Area -->
+  <main class="flex-1 max-w-5xl w-full mx-auto px-3 sm:px-6 py-4 sm:py-6">
+
+    <!-- ==================== VIEW 1: HOME / GAME SETUP ==================== -->
+    <section id="viewHome" class="space-y-6 animate-pop">
+      <!-- Resume Active Game Banner -->
+      <div id="resumeBanner" class="hidden rounded-2xl bg-gradient-to-r from-indigo-600 to-violet-600 p-4 sm:p-5 text-white shadow-lg shadow-indigo-600/20 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white/20 text-xs font-bold uppercase tracking-wider mb-1.5">
+            <span class="w-2 h-2 rounded-full bg-emerald-300 animate-pulse"></span> Game in Progress
+          </div>
+          <h2 id="resumeTitle" class="text-lg sm:text-xl font-extrabold">Rummy • Round 4</h2>
+          <p id="resumeSubtitle" class="text-indigo-100 text-xs sm:text-sm mt-0.5">Player 1, Player 2</p>
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
+          <button type="button" id="resumeGameBtn" class="flex-1 sm:flex-none px-5 py-2.5 rounded-xl bg-white text-indigo-700 font-bold text-sm shadow hover:bg-indigo-50 active:scale-95 transition">
+            Resume Scoreboard →
+          </button>
+        </div>
+      </div>
+
+      <!-- Step 1: Game Templates -->
+      <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 sm:p-6 shadow-sm">
+        <div class="flex items-center justify-between mb-3">
+          <div>
+            <h2 class="text-base sm:text-lg font-extrabold">1. Choose Game Template</h2>
+            <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400">Auto-configures win condition & target limit</p>
+          </div>
+        </div>
+
+        <div id="templateGrid" class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2.5">
+          <!-- Populated via JS -->
+        </div>
+
+        <!-- Game Settings Customization -->
+        <div class="mt-5 pt-4 border-t border-slate-100 dark:border-slate-800 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          <div>
+            <label for="setupGameName" class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">Game Title</label>
+            <input type="text" id="setupGameName" value="Custom Game" placeholder="e.g. Friday Rummy" class="w-full h-10 px-3 rounded-xl bg-slate-100 dark:bg-slate-800 border border-transparent focus:border-indigo-500 focus:bg-white dark:focus:bg-slate-900 text-sm font-semibold outline-none transition" />
+          </div>
+
+          <div>
+            <label for="setupWinCondition" class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">Win Condition</label>
+            <select id="setupWinCondition" class="w-full h-10 px-3 rounded-xl bg-slate-100 dark:bg-slate-800 border border-transparent focus:border-indigo-500 text-sm font-semibold outline-none transition">
+              <option value="highest">Highest Score Wins</option>
+              <option value="lowest">Lowest Score Wins</option>
+            </select>
+          </div>
+
+          <div>
+            <label for="setupTargetScore" class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">Target Score (Optional)</label>
+            <input type="number" id="setupTargetScore" placeholder="No limit" class="w-full h-10 px-3 rounded-xl bg-slate-100 dark:bg-slate-800 border border-transparent focus:border-indigo-500 focus:bg-white dark:focus:bg-slate-900 text-sm font-semibold outline-none transition tabular-nums" />
+          </div>
+
+          <div>
+            <label for="setupStartScore" class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">Starting Score & Dealer</label>
+            <div class="flex items-center gap-2">
+              <input type="number" id="setupStartScore" value="0" title="Starting Score" class="w-20 h-10 px-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-transparent focus:border-indigo-500 text-sm font-semibold outline-none tabular-nums" />
+              <label class="flex-1 h-10 px-3 rounded-xl bg-slate-100 dark:bg-slate-800 flex items-center justify-between cursor-pointer select-none">
+                <span class="text-xs font-semibold">Dealer Pin</span>
+                <input type="checkbox" id="setupTrackDealer" checked class="w-4 h-4 accent-indigo-600 rounded" />
+              </label>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Step 2: Players & Saved Roster -->
+      <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 sm:p-6 shadow-sm">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <div>
+            <h2 class="text-base sm:text-lg font-extrabold">2. Players (<span id="playerCountLabel">2</span> / 16)</h2>
+            <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400">Type a name below, choose a color, or tap saved regulars</p>
+          </div>
+          <button type="button" id="quickAddDefaultPlayerBtn" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-bold transition">
+            + Quick Seat
+          </button>
+        </div>
+
+        <!-- Dedicated Add Player Form Bar -->
+        <div id="setupAddPlayerForm" class="p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200/80 dark:border-slate-700/80 mb-4 space-y-2.5">
+          <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+            <div class="flex items-center gap-2 flex-1 min-w-0">
+              <!-- Selected Color Preview & Swatch Trigger -->
+              <span id="newPlayerColorDot" class="w-8 h-8 rounded-xl shrink-0 shadow-inner border border-black/10" style="background-color: #10b981;"></span>
+              <input
+                type="text"
+                id="playerNameInput"
+                maxlength="24"
+                autocomplete="off"
+                placeholder="Enter player name (e.g. Alex)..."
+                class="flex-1 min-w-0 h-11 px-3.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 focus:border-indigo-500 dark:focus:border-indigo-400 text-sm font-semibold outline-none transition"
+              />
+            </div>
+            <button
+              type="button"
+              id="addSetupPlayerBtn"
+              class="h-11 px-5 rounded-xl bg-indigo-600 hover:bg-indigo-500 active:scale-[0.98] text-white font-extrabold text-sm shadow-md shadow-indigo-600/20 flex items-center justify-center gap-1.5 shrink-0 transition"
+            >
+              <span>+ Add Player</span>
+            </button>
+          </div>
+
+          <!-- Color Swatch Selector Row -->
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <div id="setupColorSwatches" class="flex items-center gap-1.5 flex-wrap">
+              <!-- Populated via JS -->
+            </div>
+            <p id="setupPlayerFeedback" class="text-xs font-semibold text-rose-500 min-h-[1rem]"></p>
+          </div>
+        </div>
+
+        <!-- Saved Player Presets Chips -->
+        <div id="savedRosterContainer" class="mb-4">
+          <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">Saved Regulars (1-Tap Add)</div>
+          <div id="savedRosterChips" class="flex flex-wrap gap-1.5">
+            <!-- Populated via JS -->
+          </div>
+        </div>
+
+        <!-- Active Setup Player List -->
+        <div id="setupPlayersList" class="space-y-2">
+          <!-- Populated via JS -->
+        </div>
+
+        <!-- Start Match CTA -->
+        <div class="mt-6 pt-4 border-t border-slate-100 dark:border-slate-800 flex flex-col sm:flex-row items-center justify-between gap-3">
+          <p class="text-xs text-slate-500 dark:text-slate-400 text-center sm:text-left">
+            Everything saves automatically offline to your browser.
+          </p>
+          <button type="button" id="startNewGameBtn" class="w-full sm:w-auto px-7 py-3.5 rounded-2xl bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 text-white font-extrabold text-sm sm:text-base shadow-lg shadow-indigo-600/25 active:scale-[0.98] transition flex items-center justify-center gap-2">
+            <span>Start Match</span>
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6"/>
+            </svg>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 2: ACTIVE SCOREBOARD ==================== -->
+    <section id="viewGame" class="hidden space-y-4 animate-pop pb-24 sm:pb-8">
+      <!-- Game Info & Tab Switcher Bar -->
+      <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-3.5 sm:p-4 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div class="min-w-0">
+          <div class="flex items-center gap-2 flex-wrap">
+            <h1 id="activeGameTitle" class="text-lg sm:text-xl font-extrabold truncate">Rummy</h1>
+            <span id="activeRuleBadge" class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-indigo-50 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300">
+              Lowest Wins
+            </span>
+            <span id="activeTargetBadge" class="hidden px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-50 text-amber-700 dark:bg-amber-950/70 dark:text-amber-300">
+              Target: 100
+            </span>
+          </div>
+          <p id="activeRoundSubtitle" class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">0 rounds played • Tap any round cell to edit</p>
+        </div>
+
+        <!-- Scoreboard / Chart Toggle + Mid-game Add Player + Finish -->
+        <div class="flex items-center gap-2 flex-wrap self-start sm:self-auto">
+          <button type="button" id="openMidGamePlayerBtn" class="px-3 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/70 dark:hover:bg-indigo-900/70 text-indigo-700 dark:text-indigo-300 text-xs font-extrabold transition flex items-center gap-1">
+            <span>+ Player</span>
+          </button>
+
+          <div class="inline-flex p-1 rounded-xl bg-slate-100 dark:bg-slate-800">
+            <button type="button" id="subtabTableBtn" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-white dark:bg-slate-700 shadow-sm text-slate-900 dark:text-white transition">
+              Scoreboard
+            </button>
+            <button type="button" id="subtabChartBtn" class="px-3 py-1.5 rounded-lg text-xs font-bold text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition">
+              Chart
+            </button>
+          </div>
+
+          <button type="button" id="finishMatchBtn" class="px-3 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/60 dark:hover:bg-emerald-900/60 text-emerald-700 dark:text-emerald-300 text-xs font-bold transition">
+            Finish
+          </button>
+        </div>
+      </div>
+
+      <!-- Target Reached Alert Banner -->
+      <div id="targetAlertBanner" class="hidden rounded-2xl bg-amber-500/15 border border-amber-500/40 p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div class="flex items-center gap-2.5">
+          <span class="text-xl">🏆</span>
+          <div>
+            <p id="targetAlertTitle" class="text-sm font-extrabold text-amber-800 dark:text-amber-200">Target Score Reached!</p>
+            <p id="targetAlertDesc" class="text-xs text-amber-700 dark:text-amber-300">Player 1 is currently in the lead.</p>
+          </div>
+        </div>
+        <button type="button" id="endViewPodiumBtn" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 font-extrabold text-xs shrink-0 transition">
+          End & View Podium
+        </button>
+      </div>
+
+      <!-- SUBTAB A: SCOREBOARD TABLE -->
+      <div id="gameSubtabTable" class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+        <div class="overflow-x-auto max-h-[62vh]">
+          <table class="w-full border-collapse text-left">
+            <thead id="scoreboardHead" class="sticky top-0 z-20 bg-slate-50/95 dark:bg-slate-900/95 backdrop-blur border-b border-slate-200 dark:border-slate-800">
+              <!-- Populated via JS -->
+            </thead>
+            <tbody id="scoreboardBody" class="divide-y divide-slate-100 dark:divide-slate-800/80 tabular-nums">
+              <!-- Populated via JS -->
+            </tbody>
+            <tfoot id="scoreboardFoot" class="sticky bottom-0 z-20 bg-slate-100/95 dark:bg-slate-800/95 backdrop-blur border-t-2 border-slate-300 dark:border-slate-700 tabular-nums">
+              <!-- Populated via JS -->
+            </tfoot>
+          </table>
+        </div>
+      </div>
+
+      <!-- SUBTAB B: PROGRESSION CHART -->
+      <div id="gameSubtabChart" class="hidden bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 sm:p-6 shadow-sm">
+        <div class="flex items-center justify-between mb-3">
+          <div>
+            <h3 class="text-sm sm:text-base font-extrabold">Score Progression</h3>
+            <p class="text-xs text-slate-500 dark:text-slate-400">Cumulative score after each round</p>
+          </div>
+        </div>
+        <div id="chartLegend" class="flex flex-wrap gap-3 mb-4"></div>
+        <div class="w-full h-64 sm:h-80 relative">
+          <canvas id="scoreChartCanvas" class="w-full h-full block"></canvas>
+        </div>
+      </div>
+
+      <!-- Desktop Action Bar + Mobile Sticky Bottom Add Round Button -->
+      <div class="fixed bottom-0 left-0 right-0 sm:static z-20 p-3 sm:p-0 bg-white/90 dark:bg-slate-950/90 sm:bg-transparent backdrop-blur-md sm:backdrop-blur-none border-t border-slate-200 dark:border-slate-800 sm:border-none flex items-center justify-between gap-2.5">
+        <button type="button" id="rotateDealerBtn" class="px-3.5 py-3.5 rounded-2xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-bold text-xs sm:text-sm flex items-center gap-1.5 shrink-0 transition">
+          <span>🎲 Dealer</span>
+        </button>
+
+        <button type="button" id="openAddRoundBtn" class="flex-1 sm:flex-none sm:ml-auto px-6 py-3.5 rounded-2xl bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 text-white font-extrabold text-sm sm:text-base shadow-lg shadow-indigo-600/25 active:scale-[0.98] transition flex items-center justify-center gap-2">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.6" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/>
+          </svg>
+          <span id="addRoundBtnLabel">Add Round 1</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 3: HISTORY & BACKUP ==================== -->
+    <section id="viewHistory" class="hidden space-y-5 animate-pop">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 class="text-xl sm:text-2xl font-extrabold">Match History & Backup</h1>
+          <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400">Stored locally on your device</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <button type="button" id="exportBackupBtn" class="px-3.5 py-2 rounded-xl bg-slate-200 hover:bg-slate-300 dark:bg-slate-800 dark:hover:bg-slate-700 text-xs font-bold transition">
+            Export JSON
+          </button>
+          <label class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold cursor-pointer transition">
+            Import JSON
+            <input type="file" id="importBackupInput" accept=".json" class="hidden" />
+          </label>
+        </div>
+      </div>
+
+      <div id="historyList" class="space-y-3">
+        <!-- Populated via JS -->
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ==================== MODAL 1: FAST ROUND SCORE ENTRY ==================== -->
+  <div id="roundModal" class="fixed inset-0 z-50 hidden bg-slate-950/70 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-white dark:bg-slate-900 w-full max-w-lg rounded-t-3xl sm:rounded-3xl border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden flex flex-col max-h-[92vh] animate-pop">
+      <!-- Modal Header -->
+      <div class="px-5 py-3.5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
+        <div>
+          <h3 id="roundModalTitle" class="text-base sm:text-lg font-extrabold">Round 1 Scores</h3>
+          <p class="text-xs text-slate-500 dark:text-slate-400">Tap a player below, then use the keypad</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <button type="button" id="deleteRoundBtn" class="hidden px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400 text-xs font-bold transition">
+            Delete
+          </button>
+          <button type="button" id="closeRoundModalBtn" class="w-8 h-8 rounded-xl bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-500 hover:text-slate-900 dark:hover:text-white">
+            ✕
+          </button>
+        </div>
+      </div>
+
+      <!-- Player Score Slots -->
+      <div id="roundPlayerInputs" class="p-3.5 sm:p-4 overflow-y-auto space-y-2 flex-1">
+        <!-- Populated via JS -->
+      </div>
+
+      <!-- Quick Numeric Keypad & Increment Chips -->
+      <div class="bg-slate-100 dark:bg-slate-950 p-3 sm:p-4 border-t border-slate-200 dark:border-slate-800 space-y-2.5 select-none">
+        <!-- Standard Quick Chips -->
+        <div id="quickChipsStandard" class="grid grid-cols-5 gap-1.5">
+          <button type="button" data-delta="-10" class="quick-delta-btn py-2 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 text-rose-600 dark:text-rose-400 font-extrabold text-xs sm:text-sm tabular-nums active:scale-95 transition">-10</button>
+          <button type="button" id="zeroOutStandardBtn" class="py-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-700 dark:text-emerald-300 font-extrabold text-xs sm:text-sm active:scale-95 transition">0 / Out</button>
+          <button type="button" data-delta="5" class="quick-delta-btn py-2 rounded-xl bg-indigo-500/15 hover:bg-indigo-500/25 text-indigo-700 dark:text-indigo-300 font-extrabold text-xs sm:text-sm tabular-nums active:scale-95 transition">+5</button>
+          <button type="button" data-delta="10" class="quick-delta-btn py-2 rounded-xl bg-indigo-500/15 hover:bg-indigo-500/25 text-indigo-700 dark:text-indigo-300 font-extrabold text-xs sm:text-sm tabular-nums active:scale-95 transition">+10</button>
+          <button type="button" data-delta="25" class="quick-delta-btn py-2 rounded-xl bg-indigo-500/15 hover:bg-indigo-500/25 text-indigo-700 dark:text-indigo-300 font-extrabold text-xs sm:text-sm tabular-nums active:scale-95 transition">+25</button>
+        </div>
+
+        <!-- Minimize Quick Chips -->
+        <div id="quickChipsMinimize" class="hidden grid grid-cols-5 gap-1.5">
+          <button type="button" id="zeroOutMinimizeBtn" title="Won Declare (0 pts)" class="py-2 px-1 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-700 dark:text-emerald-300 font-extrabold text-[11px] sm:text-xs active:scale-95 transition leading-tight">0 Declare</button>
+          <button type="button" id="halveScoreBtn" title="Halve hand value (÷2)" class="py-2 px-1 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 text-amber-700 dark:text-amber-300 font-extrabold text-[11px] sm:text-xs active:scale-95 transition leading-tight">÷2 Half</button>
+          <button type="button" data-delta="5" class="quick-delta-btn py-2 rounded-xl bg-indigo-500/15 hover:bg-indigo-500/25 text-indigo-700 dark:text-indigo-300 font-extrabold text-xs sm:text-sm tabular-nums active:scale-95 transition">+5</button>
+          <button type="button" data-delta="10" class="quick-delta-btn py-2 rounded-xl bg-indigo-500/15 hover:bg-indigo-500/25 text-indigo-700 dark:text-indigo-300 font-extrabold text-xs sm:text-sm tabular-nums active:scale-95 transition">+10</button>
+          <button type="button" data-delta="30" title="Wrong Declare Penalty (+30 pts)" class="quick-delta-btn py-2 px-1 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 text-rose-600 dark:text-rose-400 font-extrabold text-[11px] sm:text-xs tabular-nums active:scale-95 transition leading-tight">+30 Pen.</button>
+        </div>
+
+        <!-- Number Pad -->
+        <div class="grid grid-cols-4 gap-1.5 tabular-nums">
+          <button type="button" data-key="7" class="keypad-btn h-11 rounded-xl bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 font-bold text-lg shadow-sm active:scale-95 transition">7</button>
+          <button type="button" data-key="8" class="keypad-btn h-11 rounded-xl bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 font-bold text-lg shadow-sm active:scale-95 transition">8</button>
+          <button type="button" data-key="9" class="keypad-btn h-11 rounded-xl bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 font-bold text-lg shadow-sm active:scale-95 transition">9</button>
+          <button type="button" data-key="BACK" class="keypad-btn h-11 rounded-xl bg-slate-200 dark:bg-slate-800/80 hover:bg-slate-300 dark:hover:bg-slate-700 font-bold text-base active:scale-95 transition">⌫</button>
+
+          <button type="button" data-key="4" class="keypad-btn h-11 rounded-xl bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 font-bold text-lg shadow-sm active:scale-95 transition">4</button>
+          <button type="button" data-key="5" class="keypad-btn h-11 rounded-xl bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 font-bold text-lg shadow-sm active:scale-95 transition">5</button>
+          <button type="button" data-key="6" class="keypad-btn h-11 rounded-xl bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 font-bold text-lg shadow-sm active:scale-95 transition">6</button>
+          <button type="button" data-key="SIGN" class="keypad-btn h-11 rounded-xl bg-slate-200 dark:bg-slate-800/80 hover:bg-slate-300 dark:hover:bg-slate-700 font-bold text-base active:scale-95 transition">+/−</button>
+
+          <button type="button" data-key="1" class="keypad-btn h-11 rounded-xl bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 font-bold text-lg shadow-sm active:scale-95 transition">1</button>
+          <button type="button" data-key="2" class="keypad-btn h-11 rounded-xl bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 font-bold text-lg shadow-sm active:scale-95 transition">2</button>
+          <button type="button" data-key="3" class="keypad-btn h-11 rounded-xl bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 font-bold text-lg shadow-sm active:scale-95 transition">3</button>
+          <button type="button" id="nextRoundPlayerBtn" class="h-11 rounded-xl bg-indigo-100 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300 font-extrabold text-xs uppercase tracking-wider active:scale-95 transition">Next ↓</button>
+
+          <button type="button" data-key="CLEAR" class="keypad-btn h-11 rounded-xl bg-slate-200 dark:bg-slate-800/80 hover:bg-slate-300 dark:hover:bg-slate-700 font-bold text-xs uppercase active:scale-95 transition">Clear</button>
+          <button type="button" data-key="0" class="keypad-btn h-11 rounded-xl bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 font-bold text-lg shadow-sm active:scale-95 transition">0</button>
+          <button type="button" id="saveRoundScoresBtn" class="col-span-2 h-11 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 text-white font-extrabold text-sm shadow-md active:scale-95 transition">
+            Save Round ✓
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL 2: MID-GAME ADD PLAYER MODAL ==================== -->
+  <div id="midGamePlayerModal" class="fixed inset-0 z-50 hidden bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-slate-900 w-full max-w-md rounded-3xl border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden animate-pop">
+      <div class="px-5 py-3.5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
+        <div>
+          <h3 class="text-base sm:text-lg font-extrabold">Add Player to Match</h3>
+          <p class="text-xs text-slate-500 dark:text-slate-400">Earlier rounds will be backfilled with 0 pts</p>
+        </div>
+        <button type="button" id="closeMidGamePlayerModalBtn" class="w-8 h-8 rounded-xl bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-500">✕</button>
+      </div>
+      <div class="p-5 space-y-4">
+        <div class="flex items-center gap-2">
+          <span id="midGameColorDot" class="w-9 h-9 rounded-xl shrink-0 border border-black/10" style="background-color: #10b981;"></span>
+          <input
+            type="text"
+            id="midGamePlayerNameInput"
+            maxlength="24"
+            autocomplete="off"
+            placeholder="Enter new player name..."
+            class="flex-1 h-11 px-3.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-transparent focus:border-indigo-500 text-sm font-semibold outline-none transition"
+          />
+        </div>
+        <div id="midGameColorSwatches" class="flex items-center gap-1.5 flex-wrap">
+          <!-- Populated via JS -->
+        </div>
+        <p id="midGamePlayerFeedback" class="text-xs font-semibold text-rose-500 min-h-[1rem]"></p>
+        <div class="flex gap-2.5">
+          <button type="button" id="cancelMidGamePlayerBtn" class="flex-1 py-3 rounded-xl bg-slate-100 dark:bg-slate-800 font-bold text-sm">Cancel</button>
+          <button type="button" id="confirmMidGamePlayerBtn" class="flex-1 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-extrabold text-sm shadow-md transition">+ Add to Game</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL 3: TABLE UTILITIES (DICE / PICKER / TIMER) ==================== -->
+  <div id="toolsModal" class="fixed inset-0 z-50 hidden bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-slate-900 w-full max-w-md rounded-3xl border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden animate-pop">
+      <div class="px-5 py-3.5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
+        <div class="flex gap-1.5">
+          <button type="button" id="toolTabDice" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-indigo-600 text-white">Dice</button>
+          <button type="button" id="toolTabPicker" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-800">1st Player</button>
+          <button type="button" id="toolTabTimer" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-800">Timer</button>
+        </div>
+        <button type="button" id="closeToolsModalBtn" class="w-8 h-8 rounded-xl bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-500">✕</button>
+      </div>
+
+      <!-- Tool 1: Dice Roller -->
+      <div id="toolPanelDice" class="p-6 text-center space-y-5">
+        <div class="flex justify-center gap-1.5 flex-wrap">
+          <button type="button" class="dice-opt px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-800" data-sides="4">d4</button>
+          <button type="button" class="dice-opt px-3 py-1.5 rounded-xl text-xs font-bold bg-indigo-100 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300" data-sides="6">d6</button>
+          <button type="button" class="dice-opt px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-800" data-sides="8">d8</button>
+          <button type="button" class="dice-opt px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-800" data-sides="10">d10</button>
+          <button type="button" class="dice-opt px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-800" data-sides="12">d12</button>
+          <button type="button" class="dice-opt px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-800" data-sides="20">d20</button>
+        </div>
+
+        <div class="flex items-center justify-center gap-3">
+          <span class="text-xs font-bold text-slate-400">Count:</span>
+          <button type="button" id="diceDecBtn" class="w-8 h-8 rounded-lg bg-slate-100 dark:bg-slate-800 font-bold">−</button>
+          <span id="diceCountDisplay" class="font-extrabold text-base w-6 tabular-nums">2</span>
+          <button type="button" id="diceIncBtn" class="w-8 h-8 rounded-lg bg-slate-100 dark:bg-slate-800 font-bold">+</button>
+        </div>
+
+        <div id="diceResultsBox" class="min-h-[96px] flex flex-wrap items-center justify-center gap-3 py-2">
+          <div class="w-16 h-16 rounded-2xl bg-gradient-to-br from-indigo-500 to-violet-600 text-white font-extrabold text-2xl flex items-center justify-center shadow-lg">6</div>
+          <div class="w-16 h-16 rounded-2xl bg-gradient-to-br from-indigo-500 to-violet-600 text-white font-extrabold text-2xl flex items-center justify-center shadow-lg">4</div>
+        </div>
+        <p id="diceTotalLabel" class="text-sm font-bold text-slate-500 dark:text-slate-400">Total: 10</p>
+
+        <button type="button" id="rollDiceBtn" class="w-full py-3.5 rounded-2xl bg-indigo-600 hover:bg-indigo-500 text-white font-extrabold text-sm shadow-lg shadow-indigo-600/20 active:scale-95 transition">
+          Roll Dice 🎲
+        </button>
+      </div>
+
+      <!-- Tool 2: First Player Picker -->
+      <div id="toolPanelPicker" class="hidden p-6 text-center space-y-5">
+        <p class="text-xs text-slate-500 dark:text-slate-400">Randomly chooses who goes first from current players</p>
+        <div id="pickerResultCard" class="py-8 px-4 rounded-2xl bg-slate-100 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700">
+          <div class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-1">Starting Player</div>
+          <div id="pickerWinnerName" class="text-2xl sm:text-3xl font-extrabold text-indigo-600 dark:text-indigo-400">Tap Spin</div>
+        </div>
+        <div class="flex gap-2">
+          <button type="button" id="pickFirstPlayerBtn" class="flex-1 py-3.5 rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-sm shadow-lg shadow-emerald-600/20 active:scale-95 transition">
+            Pick Random Player
+          </button>
+          <button type="button" id="setPickedDealerBtn" class="hidden px-4 py-3.5 rounded-2xl bg-slate-200 dark:bg-slate-800 font-bold text-xs">
+            Set Dealer
+          </button>
+        </div>
+      </div>
+
+      <!-- Tool 3: Game Timer -->
+      <div id="toolPanelTimer" class="hidden p-6 text-center space-y-5">
+        <div class="text-xs font-bold uppercase tracking-wider text-slate-400">Session Stopwatch</div>
+        <div id="modalTimerDisplay" class="text-4xl sm:text-5xl font-extrabold font-mono tabular-nums tracking-tight">00:00</div>
+        <div class="flex items-center justify-center gap-3">
+          <button type="button" id="timerStartStopBtn" class="flex-1 py-3 rounded-2xl bg-indigo-600 hover:bg-indigo-500 text-white font-extrabold text-sm transition">
+            Start
+          </button>
+          <button type="button" id="timerResetBtn" class="px-5 py-3 rounded-2xl bg-slate-200 dark:bg-slate-800 font-bold text-sm transition">
+            Reset
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL 4: MATCH PODIUM / SUMMARY ==================== -->
+  <div id="podiumModal" class="fixed inset-0 z-50 hidden bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-slate-900 w-full max-w-md rounded-3xl border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden animate-pop">
+      <div class="bg-gradient-to-br from-indigo-600 via-violet-600 to-purple-700 p-6 text-white text-center relative">
+        <button type="button" id="closePodiumModalBtn" class="absolute top-3.5 right-3.5 w-8 h-8 rounded-xl bg-white/15 hover:bg-white/25 flex items-center justify-center text-white text-sm">✕</button>
+        <div class="text-4xl mb-2">🏆</div>
+        <h2 id="podiumGameName" class="text-xl font-extrabold">Match Complete!</h2>
+        <p id="podiumSubtitle" class="text-indigo-100 text-xs mt-1">Final Standings</p>
+      </div>
+
+      <div id="podiumStandingsList" class="p-4 sm:p-5 space-y-2 max-h-[45vh] overflow-y-auto">
+        <!-- Populated via JS -->
+      </div>
+
+      <div class="p-4 bg-slate-50 dark:bg-slate-950 border-t border-slate-200 dark:border-slate-800 grid grid-cols-2 gap-2.5">
+        <button type="button" id="copySummaryBtn" class="py-3 px-3 rounded-xl bg-slate-200 hover:bg-slate-300 dark:bg-slate-800 dark:hover:bg-slate-700 font-bold text-xs sm:text-sm transition">
+          📋 Copy Summary
+        </button>
+        <button type="button" id="rematchBtn" class="py-3 px-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-extrabold text-xs sm:text-sm shadow-md transition">
+          🔄 Rematch
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL 5: CUSTOM CONFIRMATION DIALOG ==================== -->
+  <div id="confirmModal" class="fixed inset-0 z-[60] hidden bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-slate-900 w-full max-w-sm rounded-3xl border border-slate-200 dark:border-slate-800 p-6 shadow-2xl space-y-4 animate-pop">
+      <h3 id="confirmTitle" class="text-lg font-extrabold">Finish Match?</h3>
+      <p id="confirmMessage" class="text-sm text-slate-500 dark:text-slate-400">This will archive the game into your match history and show the final podium.</p>
+      <div class="flex gap-2.5 pt-2">
+        <button type="button" id="confirmCancelBtn" class="flex-1 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 font-bold text-sm">Cancel</button>
+        <button type="button" id="confirmActionBtn" class="flex-1 py-2.5 rounded-xl bg-indigo-600 text-white font-extrabold text-sm">Confirm</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ==================== CONSTANTS & SAFE STORAGE ====================
+    const STORAGE_KEY = 'scorekeep_app_state_v2';
+    const MAX_PLAYERS = 16;
+
+    const PLAYER_COLORS = [
+      '#6366f1', // Indigo
+      '#ec4899', // Pink
+      '#10b981', // Emerald
+      '#f59e0b', // Amber
+      '#06b6d4', // Cyan
+      '#8b5cf6', // Violet
+      '#f43f5e', // Rose
+      '#84cc16', // Lime
+      '#3b82f6', // Blue
+      '#f97316', // Orange
+      '#14b8a6', // Teal
+      '#a855f7', // Purple
+    ];
+
+    const GAME_TEMPLATES = [
+      { id: 'custom', name: 'Custom Game', icon: '🎲', winCondition: 'highest', targetScore: '', startScore: 0, dealer: true, desc: 'Flexible rules' },
+      { id: 'minimize', name: 'Minimize', icon: '🃏', winCondition: 'lowest', targetScore: 100, startScore: 0, dealer: true, desc: 'Lowest wins • 100 limit' },
+      { id: 'rummy', name: 'Rummy', icon: '🂡', winCondition: 'lowest', targetScore: 200, startScore: 0, dealer: true, desc: 'Lowest wins • 200 limit' },
+      { id: 'flip7', name: 'Flip 7', icon: '7️⃣', winCondition: 'highest', targetScore: 200, startScore: 0, dealer: true, desc: 'First to 200 pts' },
+      { id: 'uno', name: 'UNO', icon: '🟥', winCondition: 'highest', targetScore: 500, startScore: 0, dealer: true, desc: 'First to 500 pts' },
+      { id: 'hearts', name: 'Hearts', icon: '♥️', winCondition: 'lowest', targetScore: 100, startScore: 0, dealer: false, desc: 'Lowest wins • 100 limit' },
+      { id: 'yahtzee', name: 'Yahtzee', icon: '🎯', winCondition: 'highest', targetScore: '', startScore: 0, dealer: false, desc: 'Highest total wins' },
+    ];
+
+    // Safe localStorage wrapper so sandboxed iframes never crash the app
+    const safeStorage = {
+      get(key) {
+        try {
+          return window.localStorage ? window.localStorage.getItem(key) : null;
+        } catch (err) {
+          return null;
+        }
+      },
+      set(key, val) {
+        try {
+          if (window.localStorage) {
+            window.localStorage.setItem(key, val);
+          }
+        } catch (err) {
+          // Ignore quota or sandbox security errors gracefully
+        }
+      }
+    };
+
+    // ==================== APPLICATION STATE ====================
+    let appState = {
+      theme: 'dark',
+      selectedTemplate: 'custom',
+      savedPlayers: [
+        { name: 'Player 1', color: '#6366f1' },
+        { name: 'Player 2', color: '#ec4899' },
+        { name: 'Alex', color: '#10b981' },
+        { name: 'Sam', color: '#f59e0b' },
+      ],
+      setupPlayers: [
+        { name: 'Player 1', color: '#6366f1' },
+        { name: 'Player 2', color: '#ec4899' },
+      ],
+      activeGame: null,
+      history: [],
+    };
+
+    // Ephemeral UI state
+    let selectedNewPlayerColor = PLAYER_COLORS[2];
+    let selectedMidGameColor = PLAYER_COLORS[2];
+    let currentGameSubtab = 'table';
+    let editingRoundIndex = -1;
+    let modalPlayerScores = [];
+    let selectedModalPlayerIdx = 0;
+    let overwriteNextDigit = true;
+
+    // Dice & Tools state
+    let diceSides = 6;
+    let diceCount = 2;
+    let pickedFirstPlayerIndex = null;
+    let timerSeconds = 0;
+    let timerInterval = null;
+    let latestCompletedMatch = null;
+    let pendingConfirmCallback = null;
+
+    // ==================== PERSISTENCE & THEME ====================
+    function loadState() {
+      try {
+        const raw = safeStorage.get(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && typeof parsed === 'object') {
+            appState = {
+              ...appState,
+              ...parsed,
+              savedPlayers: Array.isArray(parsed.savedPlayers) ? parsed.savedPlayers : appState.savedPlayers,
+              setupPlayers: Array.isArray(parsed.setupPlayers) && parsed.setupPlayers.length > 0
+                ? parsed.setupPlayers
+                : appState.setupPlayers,
+              history: Array.isArray(parsed.history) ? parsed.history : [],
+            };
+          }
+        }
+      } catch (err) {
+        console.warn('Could not parse saved state, using defaults.', err);
+      }
+      applyTheme(appState.theme || 'dark');
+    }
+
+    function saveState() {
+      try {
+        safeStorage.set(STORAGE_KEY, JSON.stringify(appState));
+      } catch (err) {
+        console.warn('Failed to serialize state.', err);
+      }
+    }
+
+    function applyTheme(theme) {
+      appState.theme = theme;
+      const html = document.documentElement;
+      if (theme === 'dark') {
+        html.classList.add('dark');
+      } else {
+        html.classList.remove('dark');
+      }
+      if (currentGameSubtab === 'chart' && appState.activeGame) {
+        renderScoreChart();
+      }
+    }
+
+    function toggleTheme() {
+      applyTheme(appState.theme === 'dark' ? 'light' : 'dark');
+      saveState();
+    }
+
+    function showToast(msg) {
+      const toast = document.getElementById('toast');
+      const text = document.getElementById('toastText');
+      if (!toast || !text) return;
+      text.textContent = msg;
+      toast.classList.remove('opacity-0', '-translate-y-2');
+      toast.classList.add('opacity-100', 'translate-y-0');
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => {
+        toast.classList.remove('opacity-100', 'translate-y-0');
+        toast.classList.add('opacity-0', '-translate-y-2');
+      }, 2200);
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    // ==================== NAVIGATION ====================
+    function switchView(viewName) {
+      document.getElementById('viewHome').classList.add('hidden');
+      document.getElementById('viewGame').classList.add('hidden');
+      document.getElementById('viewHistory').classList.add('hidden');
+
+      if (viewName === 'home') {
+        document.getElementById('viewHome').classList.remove('hidden');
+        document.getElementById('headerSubtitle').textContent = 'Tabletop & Card Counter';
+        renderHomeView();
+      } else if (viewName === 'game') {
+        if (!appState.activeGame) {
+          switchView('home');
+          return;
+        }
+        document.getElementById('viewGame').classList.remove('hidden');
+        document.getElementById('headerSubtitle').textContent = appState.activeGame.name;
+        renderGameView();
+      } else if (viewName === 'history') {
+        document.getElementById('viewHistory').classList.remove('hidden');
+        document.getElementById('headerSubtitle').textContent = 'Saved Matches';
+        renderHistoryView();
+      }
+    }
+
+    // ==================== HOME / SETUP LOGIC ====================
+    function getNextAvailableColor(existingList) {
+      const used = new Set(existingList.map(p => (p.color || '').toLowerCase()));
+      for (const c of PLAYER_COLORS) {
+        if (!used.has(c.toLowerCase())) return c;
+      }
+      return PLAYER_COLORS[existingList.length % PLAYER_COLORS.length];
+    }
+
+    function renderHomeView() {
+      // Resume banner
+      const resumeBanner = document.getElementById('resumeBanner');
+      if (appState.activeGame) {
+        resumeBanner.classList.remove('hidden');
+        const g = appState.activeGame;
+        document.getElementById('resumeTitle').textContent = `${g.name} • ${g.rounds.length} Round${g.rounds.length === 1 ? '' : 's'}`;
+        document.getElementById('resumeSubtitle').textContent = g.players.map(p => p.name).join(', ');
+      } else {
+        resumeBanner.classList.add('hidden');
+      }
+
+      renderTemplateGrid();
+      renderSetupColorSwatches();
+      renderSavedRosterChips();
+      renderSetupPlayersList();
+    }
+
+    function renderTemplateGrid() {
+      const grid = document.getElementById('templateGrid');
+      grid.innerHTML = '';
+      GAME_TEMPLATES.forEach(tpl => {
+        const isSelected = appState.selectedTemplate === tpl.id;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `p-3 rounded-2xl border text-left transition flex flex-col justify-between gap-1.5 ${
+          isSelected
+            ? 'bg-indigo-50/90 dark:bg-indigo-950/60 border-indigo-500 ring-2 ring-indigo-500/30'
+            : 'bg-slate-50/70 dark:bg-slate-800/50 border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700'
+        }`;
+        btn.innerHTML = `
+          <div class="flex items-center justify-between">
+            <span class="text-xl">${tpl.icon}</span>
+            ${isSelected ? '<span class="w-2 h-2 rounded-full bg-indigo-500"></span>' : ''}
+          </div>
+          <div>
+            <div class="font-extrabold text-xs sm:text-sm leading-tight">${escapeHtml(tpl.name)}</div>
+            <div class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 leading-tight">${escapeHtml(tpl.desc)}</div>
+          </div>
+        `;
+        btn.addEventListener('click', () => selectTemplate(tpl.id));
+        grid.appendChild(btn);
+      });
+    }
+
+    function selectTemplate(tplId) {
+      const tpl = GAME_TEMPLATES.find(t => t.id === tplId);
+      if (!tpl) return;
+      appState.selectedTemplate = tpl.id;
+      document.getElementById('setupGameName').value = tpl.name;
+      document.getElementById('setupWinCondition').value = tpl.winCondition;
+      document.getElementById('setupTargetScore').value = tpl.targetScore === '' ? '' : tpl.targetScore;
+      document.getElementById('setupStartScore').value = tpl.startScore;
+      document.getElementById('setupTrackDealer').checked = tpl.dealer;
+      renderTemplateGrid();
+    }
+
+    function renderSetupColorSwatches() {
+      const container = document.getElementById('setupColorSwatches');
+      const previewDot = document.getElementById('newPlayerColorDot');
+      if (!container) return;
+
+      if (!selectedNewPlayerColor) {
+        selectedNewPlayerColor = getNextAvailableColor(appState.setupPlayers);
+      }
+      if (previewDot) {
+        previewDot.style.backgroundColor = selectedNewPlayerColor;
+      }
+
+      container.innerHTML = '';
+      PLAYER_COLORS.forEach(color => {
+        const isActive = color.toLowerCase() === selectedNewPlayerColor.toLowerCase();
+        const swatch = document.createElement('button');
+        swatch.type = 'button';
+        swatch.title = 'Select player color';
+        swatch.className = `w-6 h-6 rounded-full transition transform ${
+          isActive ? 'scale-115 ring-2 ring-offset-2 ring-indigo-500 dark:ring-offset-slate-900' : 'opacity-80 hover:opacity-100 hover:scale-105'
+        }`;
+        swatch.style.backgroundColor = color;
+        swatch.addEventListener('click', () => {
+          selectedNewPlayerColor = color;
+          renderSetupColorSwatches();
+          const input = document.getElementById('playerNameInput');
+          if (input) input.focus();
+        });
+        container.appendChild(swatch);
+      });
+    }
+
+    function setSetupFeedback(msg) {
+      const el = document.getElementById('setupPlayerFeedback');
+      if (el) el.textContent = msg || '';
+    }
+
+    function addSetupPlayerFromInput() {
+      const input = document.getElementById('playerNameInput');
+      if (!input) return;
+
+      const rawName = input.value.trim();
+      setSetupFeedback('');
+
+      if (!rawName) {
+        setSetupFeedback('Please type a player name first.');
+        input.focus();
+        return;
+      }
+
+      if (appState.setupPlayers.length >= MAX_PLAYERS) {
+        setSetupFeedback(`Maximum of ${MAX_PLAYERS} players reached.`);
+        return;
+      }
+
+      const duplicate = appState.setupPlayers.some(
+        p => p.name.trim().toLowerCase() === rawName.toLowerCase()
+      );
+      if (duplicate) {
+        setSetupFeedback(`"${rawName}" is already in the player list.`);
+        input.select();
+        return;
+      }
+
+      const chosenColor = selectedNewPlayerColor || getNextAvailableColor(appState.setupPlayers);
+      appState.setupPlayers.push({ name: rawName, color: chosenColor });
+
+      // Also save to savedPlayers roster if not already saved
+      const inSaved = appState.savedPlayers.some(
+        sp => sp.name.trim().toLowerCase() === rawName.toLowerCase()
+      );
+      if (!inSaved) {
+        appState.savedPlayers.push({ name: rawName, color: chosenColor });
+      }
+
+      // Reset input, auto-advance color, save & re-render
+      input.value = '';
+      selectedNewPlayerColor = getNextAvailableColor(appState.setupPlayers);
+      saveState();
+      renderSetupColorSwatches();
+      renderSavedRosterChips();
+      renderSetupPlayersList();
+      input.focus();
+      showToast(`Added ${rawName}`);
+    }
+
+    function addQuickDefaultPlayer() {
+      setSetupFeedback('');
+      if (appState.setupPlayers.length >= MAX_PLAYERS) {
+        setSetupFeedback(`Maximum of ${MAX_PLAYERS} players reached.`);
+        return;
+      }
+      let num = appState.setupPlayers.length + 1;
+      let candidate = `Player ${num}`;
+      while (appState.setupPlayers.some(p => p.name.trim().toLowerCase() === candidate.toLowerCase())) {
+        num += 1;
+        candidate = `Player ${num}`;
+      }
+      const color = getNextAvailableColor(appState.setupPlayers);
+      appState.setupPlayers.push({ name: candidate, color });
+      selectedNewPlayerColor = getNextAvailableColor(appState.setupPlayers);
+      saveState();
+      renderSetupColorSwatches();
+      renderSavedRosterChips();
+      renderSetupPlayersList();
+      showToast(`Added ${candidate}`);
+    }
+
+    function renderSavedRosterChips() {
+      const container = document.getElementById('savedRosterChips');
+      if (!container) return;
+      container.innerHTML = '';
+
+      appState.savedPlayers.forEach(sp => {
+        const alreadyAdded = appState.setupPlayers.some(
+          p => p.name.trim().toLowerCase() === sp.name.trim().toLowerCase()
+        );
+        const chip = document.createElement('button');
+        chip.type = 'button';
+        chip.disabled = alreadyAdded;
+        chip.className = `px-3 py-1.5 rounded-full text-xs font-bold flex items-center gap-1.5 border transition ${
+          alreadyAdded
+            ? 'bg-slate-100 dark:bg-slate-800/40 text-slate-400 border-transparent cursor-default opacity-60'
+            : 'bg-white dark:bg-slate-800 hover:border-indigo-500 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 shadow-xs active:scale-95'
+        }`;
+        chip.innerHTML = `
+          <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background-color: ${escapeHtml(sp.color)}"></span>
+          <span>${escapeHtml(sp.name)}</span>
+          ${alreadyAdded ? '<span>✓</span>' : '<span class="text-indigo-500 font-extrabold">+</span>'}
+        `;
+        if (!alreadyAdded) {
+          chip.addEventListener('click', () => {
+            setSetupFeedback('');
+            if (appState.setupPlayers.length >= MAX_PLAYERS) {
+              setSetupFeedback(`Maximum of ${MAX_PLAYERS} players reached.`);
+              return;
+            }
+            appState.setupPlayers.push({ name: sp.name, color: sp.color });
+            selectedNewPlayerColor = getNextAvailableColor(appState.setupPlayers);
+            saveState();
+            renderSetupColorSwatches();
+            renderSavedRosterChips();
+            renderSetupPlayersList();
+          });
+        }
+        container.appendChild(chip);
+      });
+    }
+
+    function renderSetupPlayersList() {
+      const list = document.getElementById('setupPlayersList');
+      const countLabel = document.getElementById('playerCountLabel');
+      if (!list) return;
+
+      if (countLabel) {
+        countLabel.textContent = String(appState.setupPlayers.length);
+      }
+
+      list.innerHTML = '';
+      if (appState.setupPlayers.length === 0) {
+        list.innerHTML = `
+          <div class="p-4 rounded-xl border border-dashed border-slate-300 dark:border-slate-700 text-center text-xs text-slate-500">
+            No players added yet. Enter a name above to add players!
+          </div>
+        `;
+        return;
+      }
+
+      appState.setupPlayers.forEach((player, idx) => {
+        const row = document.createElement('div');
+        row.className = 'flex items-center gap-2 p-2 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200/70 dark:border-slate-700/70';
+
+        // Color cycle button
+        const colorBtn = document.createElement('button');
+        colorBtn.type = 'button';
+        colorBtn.title = 'Tap to cycle player color';
+        colorBtn.className = 'w-9 h-9 rounded-xl shrink-0 flex items-center justify-center text-white font-extrabold text-xs shadow-sm active:scale-90 transition';
+        colorBtn.style.backgroundColor = player.color;
+        colorBtn.textContent = String(idx + 1);
+        colorBtn.addEventListener('click', () => {
+          const currIdx = PLAYER_COLORS.findIndex(c => c.toLowerCase() === player.color.toLowerCase());
+          const nextColor = PLAYER_COLORS[(currIdx + 1) % PLAYER_COLORS.length];
+          appState.setupPlayers[idx].color = nextColor;
+          saveState();
+          renderSetupPlayersList();
+        });
+
+        // Inline editable name input
+        const nameInput = document.createElement('input');
+        nameInput.type = 'text';
+        nameInput.maxLength = 24;
+        nameInput.value = player.name;
+        nameInput.placeholder = `Player ${idx + 1}`;
+        nameInput.className = 'flex-1 min-w-0 h-9 px-3 rounded-lg bg-white dark:bg-slate-900 border border-transparent focus:border-indigo-500 text-sm font-bold outline-none transition';
+        nameInput.addEventListener('change', (e) => {
+          const val = e.target.value.trim();
+          if (val) {
+            appState.setupPlayers[idx].name = val;
+            saveState();
+            renderSavedRosterChips();
+          } else {
+            e.target.value = appState.setupPlayers[idx].name;
+          }
+        });
+
+        // Remove player button
+        const removeBtn = document.createElement('button');
+        removeBtn.type = 'button';
+        removeBtn.title = 'Remove player';
+        removeBtn.className = 'w-9 h-9 rounded-lg bg-slate-200/70 hover:bg-rose-500/20 dark:bg-slate-700/70 dark:hover:bg-rose-500/20 text-slate-500 hover:text-rose-500 font-bold text-sm flex items-center justify-center shrink-0 transition';
+        removeBtn.textContent = '✕';
+        removeBtn.addEventListener('click', () => {
+          if (appState.setupPlayers.length <= 2) {
+            setSetupFeedback('At least 2 players are recommended for a game.');
+          } else {
+            setSetupFeedback('');
+          }
+          appState.setupPlayers.splice(idx, 1);
+          selectedNewPlayerColor = getNextAvailableColor(appState.setupPlayers);
+          saveState();
+          renderSetupColorSwatches();
+          renderSavedRosterChips();
+          renderSetupPlayersList();
+        });
+
+        row.appendChild(colorBtn);
+        row.appendChild(nameInput);
+        row.appendChild(removeBtn);
+        list.appendChild(row);
+      });
+    }
+
+    function startNewGame() {
+      // Auto-commit any text left in the player input box before starting
+      const pendingInput = document.getElementById('playerNameInput');
+      if (pendingInput && pendingInput.value.trim()) {
+        addSetupPlayerFromInput();
+      }
+
+      if (appState.setupPlayers.length < 2) {
+        setSetupFeedback('Please add at least 2 players to start.');
+        if (pendingInput) pendingInput.focus();
+        return;
+      }
+
+      const name = document.getElementById('setupGameName').value.trim() || 'Card Game';
+      const winCondition = document.getElementById('setupWinCondition').value;
+      const targetRaw = document.getElementById('setupTargetScore').value.trim();
+      const targetScore = targetRaw === '' ? null : Number(targetRaw);
+      const startScore = Number(document.getElementById('setupStartScore').value) || 0;
+      const trackDealer = document.getElementById('setupTrackDealer').checked;
+
+      // Save players to regulars
+      appState.setupPlayers.forEach(sp => {
+        const exists = appState.savedPlayers.some(
+          p => p.name.trim().toLowerCase() === sp.name.trim().toLowerCase()
+        );
+        if (!exists) {
+          appState.savedPlayers.push({ name: sp.name.trim(), color: sp.color });
+        }
+      });
+
+      appState.activeGame = {
+        id: 'game_' + Date.now(),
+        templateId: appState.selectedTemplate || 'custom',
+        name,
+        winCondition,
+        targetScore,
+        startScore,
+        trackDealer,
+        dealerIndex: 0,
+        createdAt: new Date().toISOString(),
+        players: appState.setupPlayers.map((p, idx) => ({
+          id: 'p_' + idx + '_' + Date.now(),
+          name: p.name.trim() || `Player ${idx + 1}`,
+          color: p.color,
+        })),
+        rounds: [],
+      };
+
+      saveState();
+      switchView('game');
+      showToast(`Started ${name}`);
+    }
+
+    // ==================== MID-GAME ADD PLAYER ====================
+    function openMidGamePlayerModal() {
+      const g = appState.activeGame;
+      if (!g) return;
+      if (g.players.length >= MAX_PLAYERS) {
+        showToast(`Maximum ${MAX_PLAYERS} players reached`);
+        return;
+      }
+      selectedMidGameColor = getNextAvailableColor(g.players);
+      const input = document.getElementById('midGamePlayerNameInput');
+      const feedback = document.getElementById('midGamePlayerFeedback');
+      if (input) input.value = '';
+      if (feedback) feedback.textContent = '';
+
+      renderMidGameColorSwatches();
+      document.getElementById('midGamePlayerModal').classList.remove('hidden');
+      setTimeout(() => {
+        if (input) input.focus();
+      }, 50);
+    }
+
+    function closeMidGamePlayerModal() {
+      document.getElementById('midGamePlayerModal').classList.add('hidden');
+    }
+
+    function renderMidGameColorSwatches() {
+      const container = document.getElementById('midGameColorSwatches');
+      const dot = document.getElementById('midGameColorDot');
+      if (dot) dot.style.backgroundColor = selectedMidGameColor;
+      if (!container) return;
+
+      container.innerHTML = '';
+      PLAYER_COLORS.forEach(color => {
+        const isActive = color.toLowerCase() === selectedMidGameColor.toLowerCase();
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `w-6 h-6 rounded-full transition ${
+          isActive ? 'scale-115 ring-2 ring-offset-2 ring-indigo-500 dark:ring-offset-slate-900' : 'opacity-80 hover:opacity-100'
+        }`;
+        btn.style.backgroundColor = color;
+        btn.addEventListener('click', () => {
+          selectedMidGameColor = color;
+          renderMidGameColorSwatches();
+        });
+        container.appendChild(btn);
+      });
+    }
+
+    function confirmAddMidGamePlayer() {
+      const g = appState.activeGame;
+      if (!g) return;
+      const input = document.getElementById('midGamePlayerNameInput');
+      const feedback = document.getElementById('midGamePlayerFeedback');
+      const rawName = (input ? input.value : '').trim();
+
+      if (!rawName) {
+        if (feedback) feedback.textContent = 'Please enter a player name.';
+        if (input) input.focus();
+        return;
+      }
+      if (g.players.length >= MAX_PLAYERS) {
+        if (feedback) feedback.textContent = `Maximum of ${MAX_PLAYERS} players reached.`;
+        return;
+      }
+      if (g.players.some(p => p.name.trim().toLowerCase() === rawName.toLowerCase())) {
+        if (feedback) feedback.textContent = `"${rawName}" is already in this match.`;
+        if (input) input.select();
+        return;
+      }
+
+      g.players.push({
+        id: 'p_' + g.players.length + '_' + Date.now(),
+        name: rawName,
+        color: selectedMidGameColor,
+      });
+
+      // Backfill 0 points for all previously completed rounds
+      g.rounds.forEach(roundArr => {
+        roundArr.push(0);
+      });
+
+      // Also save to regulars roster
+      if (!appState.savedPlayers.some(sp => sp.name.trim().toLowerCase() === rawName.toLowerCase())) {
+        appState.savedPlayers.push({ name: rawName, color: selectedMidGameColor });
+      }
+
+      saveState();
+      closeMidGamePlayerModal();
+      renderGameView();
+      showToast(`${rawName} joined the match`);
+    }
+
+    // ==================== ACTIVE SCOREBOARD LOGIC ====================
+    function calculateTotals(game) {
+      const totals = game.players.map(() => Number(game.startScore) || 0);
+      game.rounds.forEach(round => {
+        round.forEach((val, pIdx) => {
+          if (pIdx < totals.length) {
+            totals[pIdx] += Number(val) || 0;
+          }
+        });
+      });
+      return totals;
+    }
+
+    function getLeaderIndices(totals, winCondition) {
+      if (!totals.length) return [];
+      const best = winCondition === 'lowest' ? Math.min(...totals) : Math.max(...totals);
+      const leaders = [];
+      totals.forEach((val, idx) => {
+        if (val === best) leaders.push(idx);
+      });
+      return leaders;
+    }
+
+    function setGameSubtab(tab) {
+      currentGameSubtab = tab;
+      const tableDiv = document.getElementById('gameSubtabTable');
+      const chartDiv = document.getElementById('gameSubtabChart');
+      const tableBtn = document.getElementById('subtabTableBtn');
+      const chartBtn = document.getElementById('subtabChartBtn');
+
+      if (tab === 'table') {
+        tableDiv.classList.remove('hidden');
+        chartDiv.classList.add('hidden');
+        tableBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-bold bg-white dark:bg-slate-700 shadow-sm text-slate-900 dark:text-white transition';
+        chartBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-bold text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition';
+      } else {
+        tableDiv.classList.add('hidden');
+        chartDiv.classList.remove('hidden');
+        chartBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-bold bg-white dark:bg-slate-700 shadow-sm text-slate-900 dark:text-white transition';
+        tableBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-bold text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition';
+        renderScoreChart();
+      }
+    }
+
+    function renderGameView() {
+      const game = appState.activeGame;
+      if (!game) return;
+
+      document.getElementById('activeGameTitle').textContent = game.name;
+      document.getElementById('activeRuleBadge').textContent =
+        game.winCondition === 'lowest' ? 'Lowest Score Wins' : 'Highest Score Wins';
+
+      const targetBadge = document.getElementById('activeTargetBadge');
+      if (game.targetScore !== null && !Number.isNaN(game.targetScore)) {
+        targetBadge.classList.remove('hidden');
+        targetBadge.textContent = `Target: ${game.targetScore}`;
+      } else {
+        targetBadge.classList.add('hidden');
+      }
+
+      document.getElementById('activeRoundSubtitle').textContent =
+        `${game.rounds.length} round${game.rounds.length === 1 ? '' : 's'} played • Tap any round cell to edit`;
+
+      document.getElementById('addRoundBtnLabel').textContent = `Add Round ${game.rounds.length + 1}`;
+      document.getElementById('rotateDealerBtn').classList.toggle('hidden', !game.trackDealer);
+
+      const totals = calculateTotals(game);
+      const leaders = getLeaderIndices(totals, game.winCondition);
+
+      // Target threshold alert
+      const targetBanner = document.getElementById('targetAlertBanner');
+      if (game.targetScore !== null && game.rounds.length > 0) {
+        const hitTarget = totals.some(t => t >= game.targetScore);
+        if (hitTarget) {
+          targetBanner.classList.remove('hidden');
+          const leaderNames = leaders.map(i => game.players[i].name).join(' & ');
+          const isMinimize = game.templateId === 'minimize' || game.name.toLowerCase().includes('minimize');
+          document.getElementById('targetAlertTitle').textContent = isMinimize
+            ? '100-Point Elimination Limit Reached!'
+            : `Target of ${game.targetScore} Reached!`;
+          document.getElementById('targetAlertDesc').textContent = `${leaderNames} currently leads with the ${game.winCondition === 'lowest' ? 'lowest' : 'highest'} score.`;
+        } else {
+          targetBanner.classList.add('hidden');
+        }
+      } else {
+        targetBanner.classList.add('hidden');
+      }
+
+      // Render Table Header
+      const thead = document.getElementById('scoreboardHead');
+      let headHtml = '<tr><th class="py-3 px-3 text-xs font-extrabold uppercase tracking-wider text-slate-400 w-16 sticky left-0 bg-slate-50 dark:bg-slate-900 z-30">Rnd</th>';
+      game.players.forEach((p, idx) => {
+        const isLeader = game.rounds.length > 0 && leaders.includes(idx);
+        const isDealer = game.trackDealer && (game.dealerIndex % game.players.length) === idx;
+        headHtml += `
+          <th class="py-3 px-3 min-w-[96px] text-center">
+            <div class="inline-flex flex-col items-center gap-1">
+              <div class="flex items-center gap-1.5">
+                <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background-color:${escapeHtml(p.color)}"></span>
+                <span class="text-xs sm:text-sm font-extrabold truncate max-w-[95px]">${escapeHtml(p.name)}</span>
+                ${isLeader ? '<span title="Current Leader" class="text-amber-400 text-sm">👑</span>' : ''}
+              </div>
+              ${isDealer ? '<span class="px-1.5 py-0.2 rounded bg-indigo-500/15 text-indigo-600 dark:text-indigo-300 text-[10px] font-extrabold uppercase tracking-wider">Dealer</span>' : ''}
+            </div>
+          </th>
+        `;
+      });
+      headHtml += '</tr>';
+      thead.innerHTML = headHtml;
+
+      // Render Table Body
+      const tbody = document.getElementById('scoreboardBody');
+      tbody.innerHTML = '';
+
+      if (game.rounds.length === 0) {
+        const emptyRow = document.createElement('tr');
+        emptyRow.innerHTML = `
+          <td colspan="${game.players.length + 1}" class="py-12 px-4 text-center text-sm text-slate-400">
+            No rounds recorded yet. Tap <strong class="text-indigo-500">+ Add Round 1</strong> below to enter scores!
+          </td>
+        `;
+        tbody.appendChild(emptyRow);
+      } else {
+        game.rounds.forEach((roundScores, rIdx) => {
+          const tr = document.createElement('tr');
+          tr.className = 'hover:bg-slate-50/90 dark:hover:bg-slate-800/40 cursor-pointer transition';
+          tr.addEventListener('click', () => openRoundModal(rIdx));
+
+          let rowHtml = `<td class="py-3 px-3 text-xs font-extrabold text-slate-400 sticky left-0 bg-white dark:bg-slate-900 z-10">#${rIdx + 1}</td>`;
+          game.players.forEach((_, pIdx) => {
+            const val = Number(roundScores[pIdx]) || 0;
+            const formatted = val > 0 ? `+${val}` : `${val}`;
+            const colorClass = val < 0
+              ? 'text-emerald-600 dark:text-emerald-400'
+              : val === 0
+                ? 'text-slate-400'
+                : 'text-slate-800 dark:text-slate-100';
+            rowHtml += `<td class="py-3 px-3 text-center text-sm sm:text-base font-bold ${colorClass}">${formatted}</td>`;
+          });
+          tr.innerHTML = rowHtml;
+          tbody.appendChild(tr);
+        });
+      }
+
+      // Render Sticky Totals Footer
+      const tfoot = document.getElementById('scoreboardFoot');
+      let footHtml = '<tr><td class="py-3.5 px-3 text-xs font-extrabold uppercase tracking-wider text-slate-600 dark:text-slate-300 sticky left-0 bg-slate-100 dark:bg-slate-800 z-30">Total</td>';
+      totals.forEach((tot, idx) => {
+        const isLeader = game.rounds.length > 0 && leaders.includes(idx);
+        footHtml += `
+          <td class="py-3.5 px-3 text-center text-base sm:text-lg font-extrabold ${
+            isLeader ? 'text-indigo-600 dark:text-indigo-400' : 'text-slate-900 dark:text-white'
+          }">
+            ${tot}
+          </td>
+        `;
+      });
+      footHtml += '</tr>';
+      tfoot.innerHTML = footHtml;
+
+      if (currentGameSubtab === 'chart') {
+        renderScoreChart();
+      }
+    }
+
+    function advanceDealerManual() {
+      const game = appState.activeGame;
+      if (!game) return;
+      game.dealerIndex = ((game.dealerIndex || 0) + 1) % game.players.length;
+      saveState();
+      renderGameView();
+      showToast(`Dealer: ${game.players[game.dealerIndex].name}`);
+    }
+
+    // ==================== ROUND ENTRY MODAL & KEYPAD ====================
+    function openRoundModal(roundIdx) {
+      const game = appState.activeGame;
+      if (!game) return;
+
+      editingRoundIndex = roundIdx;
+      const isEdit = roundIdx >= 0;
+
+      document.getElementById('roundModalTitle').textContent = isEdit
+        ? `Edit Round #${roundIdx + 1}`
+        : `Round #${game.rounds.length + 1} Scores`;
+      document.getElementById('deleteRoundBtn').classList.toggle('hidden', !isEdit);
+
+      // Context-aware quick chips for Minimize vs Standard
+      const isMinimize = game.templateId === 'minimize' || game.name.toLowerCase().includes('minimize');
+      document.getElementById('quickChipsStandard').classList.toggle('hidden', isMinimize);
+      document.getElementById('quickChipsMinimize').classList.toggle('hidden', !isMinimize);
+
+      if (isEdit) {
+        modalPlayerScores = game.players.map((_, idx) => String(game.rounds[roundIdx][idx] ?? 0));
+      } else {
+        modalPlayerScores = game.players.map(() => '0');
+      }
+
+      selectedModalPlayerIdx = 0;
+      overwriteNextDigit = true;
+      renderRoundModalInputs();
+      document.getElementById('roundModal').classList.remove('hidden');
+    }
+
+    function closeRoundModal() {
+      document.getElementById('roundModal').classList.add('hidden');
+    }
+
+    function renderRoundModalInputs() {
+      const game = appState.activeGame;
+      const container = document.getElementById('roundPlayerInputs');
+      if (!game || !container) return;
+
+      container.innerHTML = '';
+      game.players.forEach((p, idx) => {
+        const isSelected = idx === selectedModalPlayerIdx;
+        const valStr = modalPlayerScores[idx] || '0';
+        const slot = document.createElement('button');
+        slot.type = 'button';
+        slot.className = `w-full px-3.5 py-2.5 rounded-2xl border flex items-center justify-between transition text-left ${
+          isSelected
+            ? 'bg-indigo-50 dark:bg-indigo-950/70 border-indigo-500 ring-2 ring-indigo-500/30'
+            : 'bg-slate-50 dark:bg-slate-800/70 border-slate-200/80 dark:border-slate-700/80 hover:border-slate-300'
+        }`;
+        slot.innerHTML = `
+          <div class="flex items-center gap-2.5 min-w-0">
+            <span class="w-3.5 h-3.5 rounded-full shrink-0" style="background-color:${escapeHtml(p.color)}"></span>
+            <span class="font-extrabold text-sm truncate">${escapeHtml(p.name)}</span>
+          </div>
+          <span class="font-mono font-extrabold text-lg sm:text-xl tabular-nums ${
+            isSelected ? 'text-indigo-600 dark:text-indigo-300' : 'text-slate-800 dark:text-slate-100'
+          }">${escapeHtml(valStr)}</span>
+        `;
+        slot.addEventListener('click', () => {
+          selectedModalPlayerIdx = idx;
+          overwriteNextDigit = true;
+          renderRoundModalInputs();
+        });
+        container.appendChild(slot);
+      });
+    }
+
+    function pressKeypad(key) {
+      let curr = modalPlayerScores[selectedModalPlayerIdx] || '0';
+
+      if (key === 'CLEAR') {
+        curr = '0';
+        overwriteNextDigit = true;
+      } else if (key === 'BACK') {
+        if (curr.length <= 1 || (curr.length === 2 && curr.startsWith('-'))) {
+          curr = '0';
+          overwriteNextDigit = true;
+        } else {
+          curr = curr.slice(0, -1);
+          overwriteNextDigit = false;
+        }
+      } else if (key === 'SIGN') {
+        if (curr !== '0') {
+          curr = curr.startsWith('-') ? curr.slice(1) : '-' + curr;
+        }
+        overwriteNextDigit = false;
+      } else {
+        // Digit 0-9
+        if (overwriteNextDigit || curr === '0') {
+          curr = key;
+          overwriteNextDigit = false;
+        } else if (curr === '-0') {
+          curr = '-' + key;
+          overwriteNextDigit = false;
+        } else if (curr.replace('-', '').length < 5) {
+          curr += key;
+        }
+      }
+
+      modalPlayerScores[selectedModalPlayerIdx] = curr;
+      renderRoundModalInputs();
+    }
+
+    function applyQuickDelta(delta) {
+      const currNum = Number(modalPlayerScores[selectedModalPlayerIdx]) || 0;
+      modalPlayerScores[selectedModalPlayerIdx] = String(currNum + delta);
+      overwriteNextDigit = true;
+      renderRoundModalInputs();
+    }
+
+    function setPlayerZeroOut() {
+      modalPlayerScores[selectedModalPlayerIdx] = '0';
+      overwriteNextDigit = true;
+      renderRoundModalInputs();
+      selectNextRoundPlayer();
+    }
+
+    function halvePlayerScore() {
+      const currNum = Number(modalPlayerScores[selectedModalPlayerIdx]) || 0;
+      const halved = Math.floor(currNum / 2);
+      modalPlayerScores[selectedModalPlayerIdx] = String(halved);
+      overwriteNextDigit = true;
+      renderRoundModalInputs();
+      showToast(`Halved ${currNum} → ${halved}`);
+    }
+
+    function selectNextRoundPlayer() {
+      const game = appState.activeGame;
+      if (!game) return;
+      selectedModalPlayerIdx = (selectedModalPlayerIdx + 1) % game.players.length;
+      overwriteNextDigit = true;
+      renderRoundModalInputs();
+    }
+
+    function saveRoundScores() {
+      const game = appState.activeGame;
+      if (!game) return;
+
+      const parsed = modalPlayerScores.map(v => {
+        const n = Number(v);
+        return Number.isFinite(n) ? n : 0;
+      });
+
+      if (editingRoundIndex >= 0) {
+        game.rounds[editingRoundIndex] = parsed;
+        showToast(`Updated Round #${editingRoundIndex + 1}`);
+      } else {
+        game.rounds.push(parsed);
+        if (game.trackDealer) {
+          game.dealerIndex = ((game.dealerIndex || 0) + 1) % game.players.length;
+        }
+        showToast(`Saved Round #${game.rounds.length}`);
+      }
+
+      saveState();
+      closeRoundModal();
+      renderGameView();
+    }
+
+    function deleteEditingRound() {
+      const game = appState.activeGame;
+      if (!game || editingRoundIndex < 0) return;
+      game.rounds.splice(editingRoundIndex, 1);
+      saveState();
+      closeRoundModal();
+      renderGameView();
+      showToast('Round deleted');
+    }
+
+    // ==================== HTML5 CANVAS SCORE CHART ====================
+    function renderScoreChart() {
+      const game = appState.activeGame;
+      const canvas = document.getElementById('scoreChartCanvas');
+      const legend = document.getElementById('chartLegend');
+      if (!game || !canvas || !legend) return;
+
+      // Render Legend
+      legend.innerHTML = '';
+      game.players.forEach(p => {
+        const item = document.createElement('div');
+        item.className = 'inline-flex items-center gap-1.5 text-xs font-bold';
+        item.innerHTML = `<span class="w-3 h-3 rounded-full" style="background-color:${escapeHtml(p.color)}"></span><span>${escapeHtml(p.name)}</span>`;
+        legend.appendChild(item);
+      });
+
+      const rect = canvas.parentElement.getBoundingClientRect();
+      const dpr = window.devicePixelRatio || 1;
+      const width = Math.max(280, rect.width);
+      const height = Math.max(200, rect.height);
+      canvas.width = width * dpr;
+      canvas.height = height * dpr;
+
+      const ctx = canvas.getContext('2d');
+      ctx.scale(dpr, dpr);
+      ctx.clearRect(0, 0, width, height);
+
+      const isDark = document.documentElement.classList.contains('dark');
+      const gridColor = isDark ? 'rgba(148,163,184,0.14)' : 'rgba(15,23,42,0.08)';
+      const labelColor = isDark ? '#94a3b8' : '#64748b';
+
+      // Build cumulative series: [startScore, r1, r2, ...]
+      const series = game.players.map(() => [Number(game.startScore) || 0]);
+      game.rounds.forEach(round => {
+        game.players.forEach((_, pIdx) => {
+          const prev = series[pIdx][series[pIdx].length - 1];
+          series[pIdx].push(prev + (Number(round[pIdx]) || 0));
+        });
+      });
+
+      const allVals = series.flat();
+      let minVal = Math.min(...allVals);
+      let maxVal = Math.max(...allVals);
+      if (minVal === maxVal) {
+        minVal -= 10;
+        maxVal += 10;
+      }
+      const padVal = (maxVal - minVal) * 0.1;
+      minVal -= padVal;
+      maxVal += padVal;
+
+      const padLeft = 44;
+      const padRight = 18;
+      const padTop = 16;
+      const padBottom = 28;
+      const plotW = width - padLeft - padRight;
+      const plotH = height - padTop - padBottom;
+
+      // Horizontal grid lines
+      ctx.font = '600 11px Inter, sans-serif';
+      ctx.textAlign = 'right';
+      ctx.textBaseline = 'middle';
+      const steps = 4;
+      for (let i = 0; i <= steps; i++) {
+        const ratio = i / steps;
+        const y = padTop + plotH * (1 - ratio);
+        const val = Math.round(minVal + (maxVal - minVal) * ratio);
+        ctx.strokeStyle = gridColor;
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(padLeft, y);
+        ctx.lineTo(width - padRight, y);
+        ctx.stroke();
+
+        ctx.fillStyle = labelColor;
+        ctx.fillText(String(val), padLeft - 8, y);
+      }
+
+      // X-axis round labels
+      const numPoints = series[0].length;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'top';
+      for (let r = 0; r < numPoints; r++) {
+        const x = numPoints === 1 ? padLeft + plotW / 2 : padLeft + (plotW * r) / (numPoints - 1);
+        ctx.fillStyle = labelColor;
+        ctx.fillText(r === 0 ? 'Start' : `R${r}`, x, height - padBottom + 8);
+      }
+
+      // Plot lines & dots
+      series.forEach((pts, pIdx) => {
+        const color = game.players[pIdx].color;
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 3;
+        ctx.lineJoin = 'round';
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+
+        pts.forEach((val, r) => {
+          const x = numPoints === 1 ? padLeft + plotW / 2 : padLeft + (plotW * r) / (numPoints - 1);
+          const y = padTop + plotH * (1 - (val - minVal) / (maxVal - minVal));
+          if (r === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        });
+        ctx.stroke();
+
+        pts.forEach((val, r) => {
+          const x = numPoints === 1 ? padLeft + plotW / 2 : padLeft + (plotW * r) / (numPoints - 1);
+          const y = padTop + plotH * (1 - (val - minVal) / (maxVal - minVal));
+          ctx.fillStyle = color;
+          ctx.beginPath();
+          ctx.arc(x, y, 4, 0, Math.PI * 2);
+          ctx.fill();
+        });
+      });
+    }
+
+    // ==================== FINISH MATCH & PODIUM ====================
+    function openConfirmDialog(title, message, onConfirm) {
+      document.getElementById('confirmTitle').textContent = title;
+      document.getElementById('confirmMessage').textContent = message;
+      pendingConfirmCallback = onConfirm;
+      document.getElementById('confirmModal').classList.remove('hidden');
+    }
+
+    function closeConfirmModal() {
+      document.getElementById('confirmModal').classList.add('hidden');
+      pendingConfirmCallback = null;
+    }
+
+    function confirmFinishMatch() {
+      openConfirmDialog(
+        'Finish & Archive Match?',
+        'This will save the final standings to Match History and display the podium.',
+        finishMatchNow
+      );
+    }
+
+    function finishMatchNow() {
+      const game = appState.activeGame;
+      if (!game) return;
+
+      const totals = calculateTotals(game);
+      const standings = game.players
+        .map((p, idx) => ({
+          name: p.name,
+          color: p.color,
+          score: totals[idx],
+        }))
+        .sort((a, b) =>
+          game.winCondition === 'lowest' ? a.score - b.score : b.score - a.score
+        );
+
+      const completedRecord = {
+        ...game,
+        finishedAt: new Date().toISOString(),
+        standings,
+      };
+
+      latestCompletedMatch = completedRecord;
+      appState.history.unshift(completedRecord);
+      appState.activeGame = null;
+      saveState();
+
+      showPodiumModal(completedRecord);
+      switchView('home');
+    }
+
+    function showPodiumModal(match) {
+      document.getElementById('podiumGameName').textContent = match.name;
+      document.getElementById('podiumSubtitle').textContent =
+        `${match.rounds.length} Round${match.rounds.length === 1 ? '' : 's'} • ${match.winCondition === 'lowest' ? 'Lowest Score Wins' : 'Highest Score Wins'}`;
+
+      const list = document.getElementById('podiumStandingsList');
+      list.innerHTML = '';
+      const medals = ['🥇', '🥈', '🥉'];
+
+      match.standings.forEach((s, idx) => {
+        const row = document.createElement('div');
+        row.className = `flex items-center justify-between p-3 rounded-2xl border ${
+          idx === 0
+            ? 'bg-amber-500/10 border-amber-500/40'
+            : 'bg-slate-50 dark:bg-slate-800/60 border-slate-200/70 dark:border-slate-700/70'
+        }`;
+        row.innerHTML = `
+          <div class="flex items-center gap-2.5 min-w-0">
+            <span class="text-lg w-6 text-center">${medals[idx] || `#${idx + 1}`}</span>
+            <span class="w-3 h-3 rounded-full shrink-0" style="background-color:${escapeHtml(s.color)}"></span>
+            <span class="font-extrabold text-sm truncate">${escapeHtml(s.name)}</span>
+          </div>
+          <span class="font-mono font-extrabold text-base tabular-nums">${s.score} pts</span>
+        `;
+        list.appendChild(row);
+      });
+
+      document.getElementById('podiumModal').classList.remove('hidden');
+    }
+
+    function closePodiumModal() {
+      document.getElementById('podiumModal').classList.add('hidden');
+    }
+
+    function copySummaryText() {
+      if (!latestCompletedMatch) return;
+      const m = latestCompletedMatch;
+      const lines = [
+        `🏆 ${m.name} (${m.rounds.length} rounds)`,
+        ...m.standings.map((s, i) => `${i + 1}. ${s.name}: ${s.score} pts`),
+      ];
+      const text = lines.join('\n');
+
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        showToast('Summary copied to clipboard!');
+      } catch (err) {
+        showToast('Could not copy summary');
+      }
+      document.body.removeChild(ta);
+    }
+
+    function rematchSamePlayers() {
+      const prev = latestCompletedMatch;
+      closePodiumModal();
+      if (!prev) return;
+
+      appState.activeGame = {
+        id: 'game_' + Date.now(),
+        templateId: prev.templateId || 'custom',
+        name: prev.name,
+        winCondition: prev.winCondition,
+        targetScore: prev.targetScore,
+        startScore: prev.startScore || 0,
+        trackDealer: prev.trackDealer,
+        dealerIndex: ((prev.dealerIndex || 0) + 1) % prev.players.length,
+        createdAt: new Date().toISOString(),
+        players: prev.players.map((p, i) => ({
+          id: 'p_' + i + '_' + Date.now(),
+          name: p.name,
+          color: p.color,
+        })),
+        rounds: [],
+      };
+      saveState();
+      switchView('game');
+      showToast('Rematch started!');
+    }
+
+    // ==================== HISTORY & JSON BACKUP ====================
+    function renderHistoryView() {
+      const list = document.getElementById('historyList');
+      if (!list) return;
+      list.innerHTML = '';
+
+      if (appState.history.length === 0) {
+        list.innerHTML = `
+          <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-8 text-center text-sm text-slate-400">
+            No completed matches yet. Finish a game to archive its results here!
+          </div>
+        `;
+        return;
+      }
+
+      appState.history.forEach((match, idx) => {
+        const card = document.createElement('div');
+        card.className = 'bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3';
+        const dateStr = new Date(match.finishedAt || match.createdAt).toLocaleDateString();
+        const winner = match.standings && match.standings[0] ? match.standings[0] : null;
+
+        card.innerHTML = `
+          <div class="space-y-1">
+            <div class="flex items-center gap-2">
+              <span class="font-extrabold text-base">${escapeHtml(match.name)}</span>
+              <span class="text-xs text-slate-400">• ${dateStr} • ${match.rounds.length} rds</span>
+            </div>
+            <div class="flex flex-wrap gap-2 text-xs">
+              ${(match.standings || []).map((s, sIdx) => `
+                <span class="px-2 py-0.5 rounded-lg bg-slate-100 dark:bg-slate-800 font-semibold">
+                  ${sIdx === 0 ? '🏆 ' : ''}${escapeHtml(s.name)}: <strong>${s.score}</strong>
+                </span>
+              `).join('')}
+            </div>
+          </div>
+          <div class="flex items-center gap-2 shrink-0">
+            <button type="button" class="view-podium-hist-btn px-3 py-1.5 rounded-xl bg-indigo-50 dark:bg-indigo-950 text-indigo-600 dark:text-indigo-300 text-xs font-bold">
+              Podium
+            </button>
+            <button type="button" class="del-hist-btn px-3 py-1.5 rounded-xl bg-rose-50 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400 text-xs font-bold">
+              Delete
+            </button>
+          </div>
+        `;
+
+        card.querySelector('.view-podium-hist-btn').addEventListener('click', () => {
+          latestCompletedMatch = match;
+          showPodiumModal(match);
+        });
+        card.querySelector('.del-hist-btn').addEventListener('click', () => {
+          appState.history.splice(idx, 1);
+          saveState();
+          renderHistoryView();
+          showToast('Match removed');
+        });
+
+        list.appendChild(card);
+      });
+    }
+
+    function exportBackupJSON() {
+      const blob = new Blob([JSON.stringify(appState, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `scorekeep-backup-${new Date().toISOString().slice(0, 10)}.json`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast('Backup exported');
+    }
+
+    function importBackupJSON(event) {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const parsed = JSON.parse(e.target.result);
+          if (parsed && typeof parsed === 'object') {
+            appState = { ...appState, ...parsed };
+            saveState();
+            applyTheme(appState.theme || 'dark');
+            renderHistoryView();
+            showToast('Backup restored!');
+          }
+        } catch (err) {
+          showToast('Invalid JSON backup file');
+        }
+      };
+      reader.readAsText(file);
+      event.target.value = '';
+    }
+
+    // ==================== TABLE TOOLS (DICE / PICKER / TIMER) ====================
+    function openToolsModal(tab) {
+      document.getElementById('toolsModal').classList.remove('hidden');
+      switchToolTab(tab || 'dice');
+    }
+
+    function closeToolsModal() {
+      document.getElementById('toolsModal').classList.add('hidden');
+    }
+
+    function switchToolTab(tab) {
+      ['dice', 'picker', 'timer'].forEach(t => {
+        const panel = document.getElementById(`toolPanel${t.charAt(0).toUpperCase() + t.slice(1)}`);
+        const btn = document.getElementById(`toolTab${t.charAt(0).toUpperCase() + t.slice(1)}`);
+        if (panel) panel.classList.toggle('hidden', t !== tab);
+        if (btn) {
+          btn.className = t === tab
+            ? 'px-3 py-1.5 rounded-xl text-xs font-bold bg-indigo-600 text-white'
+            : 'px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-800';
+        }
+      });
+    }
+
+    function setDiceSides(sides) {
+      diceSides = sides;
+      document.querySelectorAll('.dice-opt').forEach(btn => {
+        const s = Number(btn.getAttribute('data-sides'));
+        btn.className = s === sides
+          ? 'dice-opt px-3 py-1.5 rounded-xl text-xs font-bold bg-indigo-100 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300'
+          : 'dice-opt px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-800';
+      });
+      rollDiceNow();
+    }
+
+    function changeDiceCount(delta) {
+      diceCount = Math.min(8, Math.max(1, diceCount + delta));
+      document.getElementById('diceCountDisplay').textContent = String(diceCount);
+      rollDiceNow();
+    }
+
+    function rollDiceNow() {
+      const box = document.getElementById('diceResultsBox');
+      box.innerHTML = '';
+      let sum = 0;
+      for (let i = 0; i < diceCount; i++) {
+        const val = Math.floor(Math.random() * diceSides) + 1;
+        sum += val;
+        const die = document.createElement('div');
+        die.className = 'w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-gradient-to-br from-indigo-500 to-violet-600 text-white font-extrabold text-xl sm:text-2xl flex items-center justify-center shadow-lg dice-rolling';
+        die.textContent = String(val);
+        box.appendChild(die);
+      }
+      document.getElementById('diceTotalLabel').textContent = `Total: ${sum}`;
+    }
+
+    function pickRandomFirstPlayer() {
+      const roster = appState.activeGame ? appState.activeGame.players : appState.setupPlayers;
+      if (!roster || roster.length === 0) {
+        document.getElementById('pickerWinnerName').textContent = 'Add players first';
+        return;
+      }
+      const idx = Math.floor(Math.random() * roster.length);
+      pickedFirstPlayerIndex = idx;
+      const chosen = roster[idx];
+      const nameEl = document.getElementById('pickerWinnerName');
+      nameEl.textContent = chosen.name;
+      nameEl.style.color = chosen.color;
+
+      const setDealerBtn = document.getElementById('setPickedDealerBtn');
+      setDealerBtn.classList.toggle('hidden', !appState.activeGame);
+    }
+
+    function assignPickedAsDealer() {
+      if (!appState.activeGame || pickedFirstPlayerIndex === null) return;
+      appState.activeGame.dealerIndex = pickedFirstPlayerIndex;
+      appState.activeGame.trackDealer = true;
+      saveState();
+      renderGameView();
+      closeToolsModal();
+      showToast(`Dealer set to ${appState.activeGame.players[pickedFirstPlayerIndex].name}`);
+    }
+
+    function formatDuration(sec) {
+      const m = String(Math.floor(sec / 60)).padStart(2, '0');
+      const s = String(sec % 60).padStart(2, '0');
+      return `${m}:${s}`;
+    }
+
+    function updateTimerDisplays() {
+      const formatted = formatDuration(timerSeconds);
+      document.getElementById('headerTimerText').textContent = formatted;
+      document.getElementById('modalTimerDisplay').textContent = formatted;
+    }
+
+    function toggleGameTimer() {
+      const btn = document.getElementById('timerStartStopBtn');
+      if (timerInterval) {
+        clearInterval(timerInterval);
+        timerInterval = null;
+        btn.textContent = 'Resume';
+      } else {
+        timerInterval = setInterval(() => {
+          timerSeconds += 1;
+          updateTimerDisplays();
+        }, 1000);
+        btn.textContent = 'Pause';
+      }
+    }
+
+    function resetGameTimer() {
+      if (timerInterval) {
+        clearInterval(timerInterval);
+        timerInterval = null;
+      }
+      timerSeconds = 0;
+      updateTimerDisplays();
+      document.getElementById('timerStartStopBtn').textContent = 'Start';
+    }
+
+    // ==================== EVENT BINDINGS & INITIALIZATION ====================
+    function bindAllEvents() {
+      // Navigation
+      document.getElementById('homeNavBtn').addEventListener('click', () => switchView('home'));
+      document.getElementById('historyNavBtn').addEventListener('click', () => switchView('history'));
+      document.getElementById('themeToggleBtn').addEventListener('click', toggleTheme);
+      document.getElementById('resumeGameBtn').addEventListener('click', () => switchView('game'));
+
+      // Header Tools
+      document.getElementById('headerTimerBtn').addEventListener('click', () => openToolsModal('timer'));
+      document.getElementById('headerDiceBtn').addEventListener('click', () => openToolsModal('dice'));
+      document.getElementById('headerPickerBtn').addEventListener('click', () => openToolsModal('picker'));
+
+      // Setup Screen: Add Player Button & Enter Key
+      const addPlayerBtn = document.getElementById('addSetupPlayerBtn');
+      const playerNameInput = document.getElementById('playerNameInput');
+
+      addPlayerBtn.addEventListener('click', (e) => {
+        e.preventDefault();
+        addSetupPlayerFromInput();
+      });
+
+      playerNameInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.keyCode === 13) {
+          e.preventDefault();
+          addSetupPlayerFromInput();
+        }
+      });
+
+      playerNameInput.addEventListener('input', () => {
+        setSetupFeedback('');
+      });
+
+      document.getElementById('quickAddDefaultPlayerBtn').addEventListener('click', (e) => {
+        e.preventDefault();
+        addQuickDefaultPlayer();
+      });
+
+      document.getElementById('startNewGameBtn').addEventListener('click', (e) => {
+        e.preventDefault();
+        startNewGame();
+      });
+
+      // Active Game Toolbar & Actions
+      document.getElementById('subtabTableBtn').addEventListener('click', () => setGameSubtab('table'));
+      document.getElementById('subtabChartBtn').addEventListener('click', () => setGameSubtab('chart'));
+      document.getElementById('finishMatchBtn').addEventListener('click', confirmFinishMatch);
+      document.getElementById('endViewPodiumBtn').addEventListener('click', finishMatchNow);
+      document.getElementById('rotateDealerBtn').addEventListener('click', advanceDealerManual);
+      document.getElementById('openAddRoundBtn').addEventListener('click', () => openRoundModal(-1));
+
+      // Mid-Game Add Player Modal
+      document.getElementById('openMidGamePlayerBtn').addEventListener('click', openMidGamePlayerModal);
+      document.getElementById('closeMidGamePlayerModalBtn').addEventListener('click', closeMidGamePlayerModal);
+      document.getElementById('cancelMidGamePlayerBtn').addEventListener('click', closeMidGamePlayerModal);
+      document.getElementById('confirmMidGamePlayerBtn').addEventListener('click', confirmAddMidGamePlayer);
+      document.getElementById('midGamePlayerNameInput').addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.keyCode === 13) {
+          e.preventDefault();
+          confirmAddMidGamePlayer();
+        }
+      });
+
+      // Round Entry Modal & Keypad
+      document.getElementById('closeRoundModalBtn').addEventListener('click', closeRoundModal);
+      document.getElementById('deleteRoundBtn').addEventListener('click', deleteEditingRound);
+      document.getElementById('zeroOutStandardBtn').addEventListener('click', setPlayerZeroOut);
+      document.getElementById('zeroOutMinimizeBtn').addEventListener('click', setPlayerZeroOut);
+      document.getElementById('halveScoreBtn').addEventListener('click', halvePlayerScore);
+      document.getElementById('nextRoundPlayerBtn').addEventListener('click', selectNextRoundPlayer);
+      document.getElementById('saveRoundScoresBtn').addEventListener('click', saveRoundScores);
+
+      document.querySelectorAll('.quick-delta-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const delta = Number(btn.getAttribute('data-delta')) || 0;
+          applyQuickDelta(delta);
+        });
+      });
+
+      document.querySelectorAll('.keypad-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const key = btn.getAttribute('data-key');
+          if (key) pressKeypad(key);
+        });
+      });
+
+      // Tools Modal
+      document.getElementById('closeToolsModalBtn').addEventListener('click', closeToolsModal);
+      document.getElementById('toolTabDice').addEventListener('click', () => switchToolTab('dice'));
+      document.getElementById('toolTabPicker').addEventListener('click', () => switchToolTab('picker'));
+      document.getElementById('toolTabTimer').addEventListener('click', () => switchToolTab('timer'));
+
+      document.querySelectorAll('.dice-opt').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const sides = Number(btn.getAttribute('data-sides')) || 6;
+          setDiceSides(sides);
+        });
+      });
+      document.getElementById('diceDecBtn').addEventListener('click', () => changeDiceCount(-1));
+      document.getElementById('diceIncBtn').addEventListener('click', () => changeDiceCount(1));
+      document.getElementById('rollDiceBtn').addEventListener('click', rollDiceNow);
+      document.getElementById('pickFirstPlayerBtn').addEventListener('click', pickRandomFirstPlayer);
+      document.getElementById('setPickedDealerBtn').addEventListener('click', assignPickedAsDealer);
+      document.getElementById('timerStartStopBtn').addEventListener('click', toggleGameTimer);
+      document.getElementById('timerResetBtn').addEventListener('click', resetGameTimer);
+
+      // Podium & Confirm Modals
+      document.getElementById('closePodiumModalBtn').addEventListener('click', closePodiumModal);
+      document.getElementById('copySummaryBtn').addEventListener('click', copySummaryText);
+      document.getElementById('rematchBtn').addEventListener('click', rematchSamePlayers);
+      document.getElementById('confirmCancelBtn').addEventListener('click', closeConfirmModal);
+      document.getElementById('confirmActionBtn').addEventListener('click', () => {
+        const cb = pendingConfirmCallback;
+        closeConfirmModal();
+        if (typeof cb === 'function') cb();
+      });
+
+      // History Backup
+      document.getElementById('exportBackupBtn').addEventListener('click', exportBackupJSON);
+      document.getElementById('importBackupInput').addEventListener('change', importBackupJSON);
+
+      // Responsive canvas redraw on resize
+      window.addEventListener('resize', () => {
+        if (currentGameSubtab === 'chart' && appState.activeGame) {
+          renderScoreChart();
+        }
+      });
+    }
+
+    // Boot application
+    document.addEventListener('DOMContentLoaded', () => {
+      loadState();
+      bindAllEvents();
+      selectedNewPlayerColor = getNextAvailableColor(appState.setupPlayers);
+      if (appState.activeGame) {
+        switchView('game');
+      } else {
+        switchView('home');
+      }
+    });
+  </script>
+</body>
+</html>
